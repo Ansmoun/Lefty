@@ -42,7 +42,7 @@ Reemplaza al par `startx` + WM como punto de entrada de la sesión.
       │  mata al wrapper, cambia de usuario,
       │  ejecuta el comando de start_session en otra VT
       ▼
-    startx  →  ~/.xinitrc  →  bin/lanetk-session  →  WM
+    startx  →  ~/.xinitrc  →  bin/lane-session  →  WM
 
 Lefty es solo la UI del login. No es un compositor ni un WM: dibuja
 una ventana `override_redirect` fullscreen sobre Xorg, autentica, y
@@ -108,7 +108,8 @@ Después:
 
 4. Habilitar el servicio greetd:
 
-       sudo ln -sf /etc/sv/greetd /var/service/greetd
+       sudo ln -sf /etc/sv/greetd /var/service/greetd    # Void (runit)
+       sudo systemctl enable greetd                      # systemd
 
 El wrapper `start-greeter.sh` sigue reglas específicas para no
 colgarse con greetd (framing del socket, herencia de fds, orden de
@@ -169,7 +170,7 @@ Secuencia completa:
       │  success                       │
       │<───────────────────────────────│
       │                                │
-      │  escribe /tmp/lanetk-wm-choice │
+      │  escribe /tmp/lane-wm-choice   │
       │  start_session {               │
       │    cmd: ["startx"]             │
       │  }                             │
@@ -193,10 +194,11 @@ El comando que Lefty le pasa a greetd es **`["startx"]` a secas**, no
 El motivo está en el Apéndice E, sección E.2.
 
 El WM que el usuario elige en la UI se pasa a `start_session` a
-través de `/tmp/lanetk-wm-choice`. Greetd no lo interpreta: lo lee
-`bin/lanetk-session` al arrancar la sesión y lo persiste en
-`~/.config/lanetk/wm`. El motivo (permisos del home del usuario
-final) está en el Apéndice E, sección E.4.
+través de `/tmp/lane-wm-choice`. Greetd no lo interpreta: lo lee
+`bin/lane-session` (del entorno [Lane](https://github.com/Ansmoun/Lane))
+al arrancar la sesión y lo persiste en `~/.config/lane/wm`. El motivo
+(permisos del home del usuario final) está en el Apéndice E, sección
+E.4.
 
 Después del `success` y antes de `start_session`, Lefty registra el
 usuario en `/var/lib/lefty/last-user`. La próxima vez, ese usuario

@@ -39,10 +39,10 @@ toolkit (sin dock, sin wallpaper, sin launcher). O el sistema se cuelga.
 `{"startx", "/usr/bin/env", exec}`. Con un cliente explícito, `startx`
 lo lanza directo **sin leer `~/.xinitrc`**. Eso rompe la cadena:
 
-    startx -> ~/.xinitrc -> bin/lanetk-session -> autostart + WM
+    startx -> ~/.xinitrc -> bin/lane-session -> autostart + WM
 
 **Solución**: devolver `{"startx"}` a secas. El WM elegido viaja por
-`/tmp/lanetk-wm-choice` (ver E.4).
+`/tmp/lane-wm-choice` (ver E.4).
 
 ---
 
@@ -78,24 +78,24 @@ Referencia completa: `tools/start-greeter.sh`.
 
 ---
 
-## E.4 — Permisos: greeter no puede escribir en ~/.config/lanetk/
+## E.4 — Permisos: greeter no puede escribir en ~/.config/lane/
 
 **Síntoma**: Lefty (corriendo como `greeter`) no puede persistir la
-elección del WM en `/home/ansmoun/.config/lanetk/wm`.
+elección del WM en `/home/ansmoun/.config/lane/wm`.
 
 **Causa**: `/home/ansmoun` es `drwx------`. `greeter` no puede ni mirar
 dentro.
 
 **Solución**:
 
-1. Lefty escribe `/tmp/lanetk-wm-choice` (escribible por todos, con
+1. Lefty escribe `/tmp/lane-wm-choice` (escribible por todos, con
    sticky bit, no colisiona).
-2. `bin/lanetk-session` (que ya corre como `ansmoun` después de startx)
-   lee el archivo, persiste a `~/.config/lanetk/wm`, y borra el tmp.
+2. `bin/lane-session` (que ya corre como `ansmoun` después de startx)
+   lee el archivo, persiste a `~/.config/lane/wm`, y borra el tmp.
 
 **Contrato**:
-- Si existe `/tmp/lanetk-wm-choice` -> usarlo y persistir.
-- Si no -> leer `~/.config/lanetk/wm`.
+- Si existe `/tmp/lane-wm-choice` -> usarlo y persistir.
+- Si no -> leer `~/.config/lane/wm`.
 - Si ninguno -> default `bspwm`.
 
 ---
@@ -185,16 +185,16 @@ Así si algo se cuelga, se mata con `Ctrl+C` y el sistema sigue vivo.
          -> Xorg :N -noreset
          -> Lefty --greeter
             -> [usuario autentica]
-            -> escribe /tmp/lanetk-wm-choice = "bspwm"
+            -> escribe /tmp/lane-wm-choice = "bspwm"
             -> create_session + post_auth + start_session(["startx"])
       -> wrapper muere rápido, Xorg muere, locks se liberan
       -> greetd ejecuta: startx
          -> ~/.xinitrc
-            -> bin/lanetk-session
-               -> lee /tmp/lanetk-wm-choice
-               -> persiste a ~/.config/lanetk/wm
+            -> bin/lane-session
+               -> lee /tmp/lane-wm-choice
+               -> persiste a ~/.config/lane/wm
                -> aplica xrandr (monitores)
-               -> apps/autostart.lua (wallpaper, bar, launcher, screenshot)
+               -> apps/autostart.lua (wallpaper, bar, events)
                -> exec bspwm
 
 Cualquier desviación de esa cadena es un bug en una de las piezas.

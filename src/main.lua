@@ -103,13 +103,13 @@ local function on_greetd_msg(kind, data)
             end
             log.info("greeter", "start_session: %s", table.concat(cmd, " "))
 
-            -- Persistir la eleccion del WM en /tmp/lanetk-wm-choice.
-            -- No escribimos directo a ~/.config/lanetk/wm porque
+            -- Persistir la eleccion del WM en /tmp/lane-wm-choice.
+            -- No escribimos directo a ~/.config/lane/wm porque
             -- greeter no tiene permiso de escritura en el home del
-            -- usuario real. bin/lanetk-session lee este archivo
+            -- usuario real. bin/lane-session lee este archivo
             -- temporal y lo persiste al home del usuario una vez
             -- arrancada la sesion.
-            local wm_path = "/tmp/lanetk-wm-choice"
+            local wm_path = "/tmp/lane-wm-choice"
             local wf = io.open(wm_path, "w")
             if wf then
                 wf:write(sess.id .. "\n")
