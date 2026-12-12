@@ -8,10 +8,12 @@ la fija el COORD en cada `ORDEN-BRAVO-<fecha>.md`. Si algo ya está hecho y
 verificado, PROHIBIDO re-implementarlo. Antes de empezar:
 1. Órdenes universales: https://github.com/Ansmoun/Central-/blob/main/ordenes/universales/ORDEN-UNIVERSAL.md
 2. Normas de este repo: https://github.com/Ansmoun/Central-/blob/main/ordenes/Lefty/NORMAS.md
+3. Comunicación ALFA↔BRAVO: `Central-/PROTOCOLO.md` §9 (issues `para-ALFA:` / `para-BRAVO:`)
 
-### Greeter (derivado del ROADMAP de LaneTK, Fase 2)
+### Greeter (derivado del ROADMAP de LaneTK, Fase 2; pedido explícito del admin 2026-12-12)
 
-- [ ] Layouts y tema del greeter con los tokens de tema de LaneTK cuando existan
+- [ ] **Temas para Lefty** (pedido del admin): presets de tema del greeter
+      apoyados en los tokens de tema de LaneTK cuando existan
 - [ ] Pulido visual de la pantalla de login (perspectiva de referencias de
       buenos greeters)
 
