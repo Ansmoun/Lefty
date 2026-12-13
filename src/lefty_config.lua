@@ -29,6 +29,21 @@ function M.load()
                     end
                 end
                 f:close()
+                -- Sin palette propia, hereda theme.palette de la
+                -- config compartida del escritorio (~/.config/lane/
+                -- config.lua, B6: UNA config para todo el entorno).
+                -- "palette =" vacío sigue siendo "default" explícito.
+                if conf.palette == nil then
+                    local ok, lc = pcall(require, "lib.config")
+                    if ok and lc and lc.get then
+                        local ok2, name = pcall(function()
+                            return lc.get().theme and lc.get().theme.palette
+                        end)
+                        if ok2 and type(name) == "string" and name ~= "" then
+                            conf.palette = name
+                        end
+                    end
+                end
                 return conf
             end
         end
