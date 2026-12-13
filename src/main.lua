@@ -37,7 +37,22 @@ end
 
 -- ── Estado ────────────────────────────────────────────────────────
 local srv = Server.new()
-local T = theme.load()
+
+-- Paleta desde config.conf (clave "palette"), antes de cargar tema.
+local lefty_config = require("lefty_config")
+local T
+local lcfg = lefty_config.load()
+local palette_path = lefty_config.palette_path(lcfg, theme)
+if palette_path then
+    log.info("greeter", "paleta (config): %s", palette_path)
+    T = theme.load(palette_path)
+else
+    if lcfg.palette and lcfg.palette ~= "" then
+        log.warn("greeter", "paleta '%s' no existe en %s; uso la por defecto",
+                 lcfg.palette, tostring(theme.PALETTE_DIR))
+    end
+    T = theme.load()
+end
 anim.init(srv, { fps = 30 })
 log.info("greeter", "modo=%s user=%s", mode, tostring(forced_user))
 

@@ -24,6 +24,7 @@ local xsessions = require("lib.xsessions")
 local S         = require("lib.data.session")
 local D_inicio  = require("lib.data.inicio")
 local users_mod = require("lib.data.users")
+local lefty_config = require("lefty_config")
 local last_user = require("lib.data.last_user")
 local log       = require("lib.log")
 
@@ -35,36 +36,6 @@ local M = {}
 --   3. /opt/lanetk/icons-png (instalacion)
 -- El primero que exista gana. Se usa para resolver los iconos de
 -- los pills de sesion, los power buttons, y el ojo del input.
--- Busca el archivo de configuracion de lefty. Orden:
---   1. $LEFTY_CONFIG (env var, override manual)
---   2. /etc/greetd/lefty.conf (instalacion de sistema)
---   3. $HOME/.config/lefty/config.conf (usuario, para desarrollo)
--- Devuelve una tabla con las claves parseadas (key=value simples).
-local function load_config()
-    local paths = {
-        os.getenv("LEFTY_CONFIG"),
-        "/etc/greetd/lefty.conf",
-        (os.getenv("HOME") or "") .. "/.config/lefty/config.conf",
-    }
-    for _, p in ipairs(paths) do
-        if p and p ~= "" then
-            local f = io.open(p, "r")
-            if f then
-                local conf = { _path = p }
-                for line in f:lines() do
-                    local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
-                    if k and v and v ~= "" and v:sub(1, 1) ~= "#" then
-                        conf[k] = v
-                    end
-                end
-                f:close()
-                return conf
-            end
-        end
-    end
-    return {}
-end
-
 local function resolve_icons_dir()
     local env = os.getenv("LANETK_ICONS_DIR")
     if env and env ~= "" then
@@ -1242,7 +1213,7 @@ function M.new(srv, theme, opts)
     --   1. opts.username (CLI o caller)
     --   2. ~/.config/lefty/config.conf, clave default_user
     --   3. $USER
-    local cfg = load_config()
+    local cfg = lefty_config.load()
     log.info("greeter", "config: %s", cfg._path or "(defaults)")
 
     -- Descubrir los usuarios reales del sistema desde /etc/passwd.
