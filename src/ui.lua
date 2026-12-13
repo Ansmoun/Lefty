@@ -1625,7 +1625,12 @@ function M.new(srv, theme, opts)
     local layout_name = opts.layout or cfg.layout or "centered"
     log.info("greeter", "layout: %s", layout_name)
 
-    local layout_mod = require("layouts." .. layout_name)
+    local ok_l, layout_mod = pcall(require, "layouts." .. layout_name)
+    if not ok_l or type(layout_mod.build) ~= "function" then
+        log.warn("greeter", "layout '%s' no carga (%s), uso 'centered'",
+                 layout_name, tostring(layout_mod))
+        layout_mod = require("layouts.centered")
+    end
     local layout = layout_mod.build(ctx)
 
     -- ══ API publica ══════════════════════════════════════════════
