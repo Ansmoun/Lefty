@@ -6,7 +6,6 @@
 #include <string.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xcb/xcb.h>
-#include <xcb/xcb_aux.h>
 
 int main(void)
 {
