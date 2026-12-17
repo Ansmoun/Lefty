@@ -25,7 +25,7 @@ jobs:
       - name: dependencias
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libxcb1-dev xvfb libxkbcommon-dev
+          sudo apt-get install -y -qq libxcb1-dev xvfb libcairo2-dev libpango1.0-dev libxkbcommon-dev
       - name: build (0 warnings, -Werror -fanalyzer)
         run: make -C src-c clean all LANETK_C_DIR=$GITHUB_WORKSPACE/LaneTK/src-c
       - name: suite (ASan+UBSan, greeter bajo Xvfb)
