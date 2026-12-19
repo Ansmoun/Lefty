@@ -6,7 +6,7 @@
 --   ./run apps/greeter.lua --user X       -- forzar usuario X
 --
 -- En modo standalone abre una ventana normal. En modo greeter abre
--- una ventana fullscreen sin decoracion y espera el flujo greetd.
+-- una ventana fullscreen override_redirect y espera el flujo greetd.
 --
 -- El flujo greetd (create_session, post_auth, start_session) lo
 -- maneja este daemon via lib/greetd.lua. La UI es lib/tabs/greeter.lua.
@@ -215,7 +215,7 @@ local function build_window()
         -- El tamano lo resolvemos despues con xrandr o con una
         -- heuristica: usamos on_measure para consultar la pantalla.
         win_opts = {
-            kind = "normal",
+            kind = "menu",  -- override_redirect
             width = "screen", height = "screen",
             x = 0, y = 0,
             disable_q_close = true,
@@ -264,9 +264,6 @@ local function build_window()
 
     win = Window.new(srv, win_opts)
     win:set_root(root)
-    if mode == "greeter" then
-        win:set_input_focus()
-    end
     if tab.start then tab.start() end
 end
 

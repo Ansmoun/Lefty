@@ -15,28 +15,33 @@ int main(void)
         return 0;
     }
     CHECK(g.draw.w > 0 && g.draw.h > 0);
-    CHECK(g.xw.w == g.xw.screen->width_in_pixels);
-    CHECK(g.xw.h == g.xw.screen->height_in_pixels);
+    CHECK(g.back.surface != NULL && g.back.cr != NULL);
+    CHECK(g.draw.surface != NULL && g.draw.cr != NULL);
+    CHECK(g.back.w == g.draw.w && g.back.h == g.draw.h);
+    CHECK(g.back.surface != g.draw.surface);
 
-    xcb_get_window_attributes_cookie_t attr_cookie =
-        xcb_get_window_attributes(g.xw.c, g.xw.win);
-    xcb_get_window_attributes_reply_t *attr =
-        xcb_get_window_attributes_reply(g.xw.c, attr_cookie, NULL);
-    CHECK(attr != NULL);
-    if (attr) {
-        CHECK((attr->your_event_mask & XCB_EVENT_MASK_KEY_PRESS) != 0);
-        free(attr);
+    lane_greeter_draw(&g);
+    CHECK(g.has_frame == 1);
+
+    cairo_surface_flush(g.back.surface);
+    int stride = cairo_image_surface_get_stride(g.back.surface);
+    CHECK(stride > 0);
+    if (stride > 0) {
+        size_t bytes = (size_t)stride * (size_t)g.back.h;
+        unsigned char *snapshot = malloc(bytes);
+        CHECK(snapshot != NULL);
+        if (snapshot) {
+            memcpy(snapshot, cairo_image_surface_get_data(g.back.surface), bytes);
+            lane_lineedit_reset(&g.user);
+            lane_lineedit_push(&g.user, 'x');
+            lane_greeter_expose(&g, 0, 0, g.back.w, g.back.h);
+            cairo_surface_flush(g.back.surface);
+            CHECK(memcmp(snapshot, cairo_image_surface_get_data(g.back.surface), bytes) == 0);
+            free(snapshot);
+        }
     }
 
-    xcb_get_input_focus_cookie_t focus_cookie = xcb_get_input_focus(g.xw.c);
-    xcb_get_input_focus_reply_t *focus =
-        xcb_get_input_focus_reply(g.xw.c, focus_cookie, NULL);
-    CHECK(focus != NULL);
-    if (focus) {
-        CHECK(focus->focus == g.xw.win);
-        free(focus);
-    }
-
+    lane_lineedit_reset(&g.user);
     CHECK(strcmp(lane_lineedit_text(&g.user), "") == 0);
     CHECK(g.focus_pass == 0);
 

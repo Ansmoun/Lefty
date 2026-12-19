@@ -14,24 +14,28 @@ static int n_fail = 0;
 static void test_parse(void)
 {
     lane_greetd_response r;
-    CHECK(lane_greetd_parse("{\"type\":\"response\",\"success\":true}", &r) == 0);
-    CHECK(strcmp(r.type, "response") == 0);
+    CHECK(lane_greetd_parse("{\"type\":\"auth_message\",\"auth_message_type\":\"secret\",\"auth_message\":\"Password: \"}", &r) == 0);
+    CHECK(strcmp(r.type, "auth_message") == 0);
+    CHECK(strcmp(r.auth_message_type, "secret") == 0);
+    CHECK(strcmp(r.auth_message, "Password: ") == 0);
+    CHECK(r.success == -1);
+
+    CHECK(lane_greetd_parse("{\"type\":\"success\"}", &r) == 0);
+    CHECK(strcmp(r.type, "success") == 0);
     CHECK(r.success == 1);
-    CHECK(r.error[0] == '\0');
 
-    CHECK(lane_greetd_parse("{\"type\":\"response\",\"success\":false,\"error\":\"login_incorrect\"}", &r) == 0);
+    CHECK(lane_greetd_parse("{\"type\":\"error\",\"error_type\":\"auth_error\",\"description\":\"login incorrecto\"}", &r) == 0);
     CHECK(r.success == 0);
-    CHECK(strcmp(r.error, "login_incorrect") == 0);
+    CHECK(strcmp(r.error_type, "auth_error") == 0);
+    CHECK(strcmp(r.error, "login incorrecto") == 0);
 
-    CHECK(lane_greetd_parse("{\"type\":\"response\",\"success\":true,\"next\":\"password\"}", &r) == 0);
-    CHECK(strcmp(r.next, "password") == 0);
+    CHECK(lane_greetd_parse("{\"type\":\"auth_message\",\"auth_message_type\":\"secret\",\"auth_message\":\"Say \\\"hello\\\"\\n\"}", &r) == 0);
+    CHECK(strstr(r.auth_message, "Say \"hello\"") != NULL);
+    CHECK(strchr(r.auth_message, '\n') != NULL);
 
-    CHECK(lane_greetd_parse("{\"type\":\"response\",\"error\":\"x\"}", &r) == -1);
+    CHECK(lane_greetd_parse("{\"type\":\"response\",\"success\":true}", &r) == -1);
     CHECK(lane_greetd_parse(NULL, &r) == -1);
     CHECK(lane_greetd_parse("no json", &r) == -1);
-
-    CHECK(lane_greetd_parse("{\"type\":\"gibberish \\\" escaped\",\"success\":false}", &r) == 0);
-    CHECK(strcmp(r.type, "gibberish \" escaped") == 0);
 }
 
 static void test_lineedit(void)
@@ -53,11 +57,24 @@ static void test_lineedit(void)
     CHECK(e.len == 0);
 }
 
-static int read_full(int fd, void *buf, size_t len)
+static int write_full(int fd, const void *buf, size_t len)
 {
+    const char *p = buf;
     size_t got = 0;
     while (got < len) {
-        ssize_t n = read(fd, (char *)buf + got, len - got);
+        ssize_t n = write(fd, p + got, len - got);
+        if (n <= 0) return -1;
+        got += (size_t)n;
+    }
+    return 0;
+}
+
+static int read_full(int fd, void *buf, size_t len)
+{
+    char *p = buf;
+    size_t got = 0;
+    while (got < len) {
+        ssize_t n = read(fd, p + got, len - got);
         if (n <= 0) return -1;
         got += (size_t)n;
     }
@@ -66,12 +83,20 @@ static int read_full(int fd, void *buf, size_t len)
 
 static int read_message(int fd, char *buf, size_t cap)
 {
-    uint32_t hdr = 0;
-    if (read_full(fd, &hdr, sizeof hdr) != 0) return -1;
-    if (hdr == 0 || (size_t)hdr >= cap) return -1;
-    if (read_full(fd, buf, hdr) != 0) return -1;
-    buf[hdr] = '\0';
+    uint32_t len = 0;
+    if (read_full(fd, &len, sizeof len) != 0) return -1;
+    if (len == 0 || (size_t)len >= cap) return -1;
+    if (read_full(fd, buf, len) != 0) return -1;
+    buf[len] = '\0';
     return 0;
+}
+
+static int write_message(int fd, const char *json)
+{
+    size_t len = strlen(json);
+    uint32_t hdr = (uint32_t)len;
+    if (write_full(fd, &hdr, sizeof hdr) != 0) return -1;
+    return write_full(fd, json, len);
 }
 
 static int test_roundtrip(void)
@@ -96,17 +121,11 @@ static int test_roundtrip(void)
     if (pid == 0) {
         int c = accept(srv, NULL, NULL);
         if (c < 0) _exit(1);
-        char buf[2048];
-        uint32_t hdr;
-        if (read(c, &hdr, 4) != 4) _exit(2);
-        if (read(c, buf, hdr) != (ssize_t)hdr) _exit(3);
-        buf[hdr] = '\0';
-        if (!strstr(buf, "create_session") || !strstr(buf, "ansmoun")) _exit(4);
-        const char *ok = "{\"type\":\"response\",\"success\":true,\"next\":\"session\"}";
-        uint32_t len = (uint32_t)strlen(ok);
-        if (write(c, &len, 4) != 4) _exit(5);
-        if (write(c, ok, len) != (ssize_t)len) _exit(6);
-        sleep(2);
+        char buf[LANE_GREETD_MAX];
+        if (read_message(c, buf, sizeof buf) != 0) _exit(2);
+        if (!strstr(buf, "create_session") || !strstr(buf, "ansmoun")) _exit(3);
+        if (write_message(c, "{\"type\":\"success\"}") != 0) _exit(4);
+        close(c);
         _exit(0);
     }
     CHECK(pid > 0);
@@ -119,7 +138,7 @@ static int test_roundtrip(void)
     lane_greetd_response r;
     CHECK(lane_greetd_parse(json, &r) == 0);
     CHECK(r.success == 1);
-    CHECK(strcmp(r.next, "session") == 0);
+    CHECK(strcmp(r.type, "success") == 0);
 
     close(fd);
     int st = 0;
@@ -133,7 +152,7 @@ static int test_roundtrip(void)
     return 0;
 }
 
-static int test_start_session_without_reply(void)
+static int test_login_flow(void)
 {
     int fds[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) return 1;
@@ -149,13 +168,19 @@ static int test_start_session_without_reply(void)
         close(fds[0]);
         char buf[LANE_GREETD_MAX];
         if (read_message(fds[1], buf, sizeof buf) != 0) _exit(1);
-        if (!strstr(buf, "create_session")) _exit(2);
-
-        const char *ok = "{\"type\":\"response\",\"success\":true,\"next\":\"session\"}";
-        if (lane_greetd_send_json(fds[1], ok) != 0) _exit(3);
+        if (!strstr(buf, "create_session") || !strstr(buf, "ansmoun")) _exit(2);
+        if (write_message(fds[1], "{\"type\":\"auth_message\",\"auth_message_type\":\"info\",\"auth_message\":\"Starting\"}") != 0) _exit(3);
         if (read_message(fds[1], buf, sizeof buf) != 0) _exit(4);
-        if (!strstr(buf, "start_session") || !strstr(buf, "startx") ||
-            strstr(buf, "env")) _exit(5);
+        if (!strstr(buf, "post_auth_message_response") || strstr(buf, "\"response\"")) _exit(5);
+        if (write_message(fds[1], "{\"type\":\"auth_message\",\"auth_message_type\":\"secret\",\"auth_message\":\"Password: \"}") != 0) _exit(6);
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(7);
+        if (!strstr(buf, "post_auth_message_response") ||
+            !strstr(buf, "p\\\"ass\\\\word")) _exit(8);
+        if (write_message(fds[1], "{\"type\":\"success\"}") != 0) _exit(9);
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(10);
+        if (!strstr(buf, "start_session") || !strstr(buf, "\"cmd\":[\"startx\"]") ||
+            strstr(buf, "env") || strstr(buf, "lane-session")) _exit(11);
+        usleep(300000);
         close(fds[1]);
         _exit(0);
     }
@@ -166,7 +191,9 @@ static int test_start_session_without_reply(void)
     lane_lineedit_reset(&g.user);
     lane_lineedit_reset(&g.pass);
     const char *user = "ansmoun";
+    const char *password = "p\"ass\\word";
     for (size_t i = 0; user[i]; i++) lane_lineedit_push(&g.user, user[i]);
+    for (size_t i = 0; password[i]; i++) lane_lineedit_push(&g.pass, password[i]);
 
     char cmd[256] = {0};
     int rc = lane_greeter_try_login(&g, fds[0], cmd, sizeof cmd);
@@ -180,12 +207,48 @@ static int test_start_session_without_reply(void)
     return 0;
 }
 
+static int test_login_error(void)
+{
+    int fds[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) return 1;
+    pid_t pid = fork();
+    if (pid < 0) return 1;
+    if (pid == 0) {
+        close(fds[0]);
+        char buf[LANE_GREETD_MAX];
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(1);
+        if (write_message(fds[1], "{\"type\":\"auth_message\",\"auth_message_type\":\"error\",\"auth_message\":\" authentication failed \"}") != 0) _exit(2);
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(3);
+        if (!strstr(buf, "post_auth_message_response") || strstr(buf, "\"response\"")) _exit(4);
+        if (write_message(fds[1], "{\"type\":\"error\",\"error_type\":\"auth_error\",\"description\":\"credenciales invalidas\"}") != 0) _exit(5);
+        close(fds[1]);
+        _exit(0);
+    }
+
+    close(fds[1]);
+    lane_greeter g;
+    memset(&g, 0, sizeof g);
+    lane_lineedit_reset(&g.user);
+    lane_lineedit_reset(&g.pass);
+    lane_lineedit_push(&g.user, 'u');
+    char cmd[256] = {0};
+    int rc = lane_greeter_try_login(&g, fds[0], cmd, sizeof cmd);
+    close(fds[0]);
+    int st = 0;
+    waitpid(pid, &st, 0);
+    CHECK(rc == -1);
+    CHECK(strstr(g.status, "credenciales invalidas") != NULL);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    return 0;
+}
+
 int main(void)
 {
     test_parse();
     test_lineedit();
     if (test_roundtrip() != 0) n_fail += 100;
-    if (test_start_session_without_reply() != 0) n_fail += 100;
+    if (test_login_flow() != 0) n_fail += 100;
+    if (test_login_error() != 0) n_fail += 100;
 
     if (n_fail) {
         fprintf(stderr, "test_greetd: %d FALLAS\n", n_fail);

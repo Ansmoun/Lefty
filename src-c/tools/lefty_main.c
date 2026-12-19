@@ -40,7 +40,6 @@ int main(void)
             char text[8] = {0};
             unsigned keysym = 0;
             if (kstate) {
-                xkb_state_update_mask(kstate, kp->state, 0, 0, 0, 0, 0);
                 uint32_t ks = xkb_state_key_get_one_sym(kstate, kp->detail);
                 keysym = (unsigned)ks;
                 xkb_state_key_get_utf8(kstate, kp->detail, text, sizeof text);
@@ -51,13 +50,15 @@ int main(void)
                     close(greetd_fd);
                     greetd_fd = -1;
                     running = 0;
+                } else {
+                    lane_greeter_draw(&g);
                 }
-                lane_greeter_draw(&g);
             } else {
                 lane_greeter_draw(&g);
             }
         } else if (type == XCB_EXPOSE) {
-            lane_greeter_draw(&g);
+            xcb_expose_event_t *ee = (xcb_expose_event_t *)ev;
+            lane_greeter_expose(&g, ee->x, ee->y, ee->width, ee->height);
         } else if (type == XCB_CLIENT_MESSAGE) {
             running = 0;
         }
