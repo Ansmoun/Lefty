@@ -11,7 +11,7 @@
 #   $1  layout (opcional). Si se pasa, override el del config.
 #       Valores: centered, win10, win8, gnome.
 #   $2  --greeter (opcional). Corre lefty en modo --greeter
-#       (fullscreen override_redirect) en lugar de --standalone.
+#       (fullscreen sin decoracion) en lugar de --standalone.
 #       Tambien acepta --greeter como $1.
 #
 # Como funciona:

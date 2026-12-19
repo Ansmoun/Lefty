@@ -73,9 +73,15 @@ int lane_greetd_create_session(int fd, const char *username)
 int lane_greetd_start_session(int fd, const char *cmd, const char *env)
 {
     char json[1024];
-    int n = snprintf(json, sizeof json,
+    int n;
+    if (env && *env) {
+        n = snprintf(json, sizeof json,
                      "{\"type\":\"start_session\",\"cmd\":[\"%s\"],\"env\":[\"%s\"]}",
-                     cmd, env ? env : "");
+                     cmd, env);
+    } else {
+        n = snprintf(json, sizeof json,
+                     "{\"type\":\"start_session\",\"cmd\":[\"%s\"]}", cmd);
+    }
     if (n < 0 || (size_t)n >= sizeof json) return -1;
     return lane_greetd_send_json(fd, json);
 }

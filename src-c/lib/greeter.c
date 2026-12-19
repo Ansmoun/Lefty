@@ -10,14 +10,43 @@ static lane_color lane_g_accent(void) { return lane_color_rgba(0.42, 0.62, 0.86,
 
 #define LANE_GREETER_FONT "DejaVu Sans 12"
 
+static int lane_greeter_screen_size(const char *disp, int *w, int *h)
+{
+    xcb_connection_t *c = xcb_connect(disp, NULL);
+    if (!c || xcb_connection_has_error(c)) {
+        if (c) xcb_disconnect(c);
+        return -1;
+    }
+
+    xcb_screen_iterator_t it = xcb_setup_roots_iterator(xcb_get_setup(c));
+    if (it.rem == 0) {
+        xcb_disconnect(c);
+        return -1;
+    }
+
+    *w = it.data->width_in_pixels;
+    *h = it.data->height_in_pixels;
+    xcb_disconnect(c);
+    return 0;
+}
+
 int lane_greeter_open(lane_greeter *g, const char *disp)
 {
     memset(g, 0, sizeof *g);
-    if (lane_xwin_open(&g->xw, disp) != 0) return -1;
+
+    int w, h;
+    if (lane_greeter_screen_size(disp, &w, &h) != 0) return -1;
+    if (lane_xwin_open_geom(&g->xw, disp, 0, 0, w, h,
+                            LANE_XWIN_EVENT_INTERACTIVE) != 0) return -1;
     if (lane_draw_init_xcb(&g->draw, &g->xw) != 0) {
         lane_xwin_close(&g->xw);
         return -1;
     }
+
+    xcb_set_input_focus(g->xw.c, XCB_INPUT_FOCUS_POINTER_ROOT,
+                        g->xw.win, XCB_CURRENT_TIME);
+    xcb_flush(g->xw.c);
+
     lane_lineedit_reset(&g->user);
     lane_lineedit_reset(&g->pass);
     snprintf(g->status, sizeof g->status, "LANE");
@@ -137,18 +166,12 @@ int lane_greeter_try_login(lane_greeter *g, int greetd_fd, char *session_cmd, si
         }
     }
 
-    if (lane_greetd_start_session(greetd_fd, "/opt/lane/bin/lane-session", "XDG_SESSION_TYPE=x11") != 0) {
+    if (lane_greetd_start_session(greetd_fd, "startx", NULL) != 0) {
         snprintf(g->status, sizeof g->status, "error iniciando sesión");
         return -1;
     }
-    if (lane_greetd_recv(greetd_fd, json, sizeof json, 5000) != 0 ||
-        lane_greetd_parse(json, &resp) != 0 || !resp.success) {
-        snprintf(g->status, sizeof g->status, "%s",
-                 resp.error[0] ? resp.error : "sesión rechazada");
-        return -1;
-    }
 
-    snprintf(session_cmd, cap, "%s", "/opt/lane/bin/lane-session");
+    snprintf(session_cmd, cap, "%s", "startx");
     return 0;
 }
 

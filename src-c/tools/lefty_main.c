@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xcb/xcb.h>
 
@@ -18,6 +19,7 @@ int main(void)
     lane_greeter g;
     if (lane_greeter_open(&g, NULL) != 0) {
         LANE_LOGE("lefty", "no pude abrir la ventana");
+        close(greetd_fd);
         return 1;
     }
 
@@ -38,6 +40,7 @@ int main(void)
             char text[8] = {0};
             unsigned keysym = 0;
             if (kstate) {
+                xkb_state_update_mask(kstate, kp->state, 0, 0, 0, 0, 0);
                 uint32_t ks = xkb_state_key_get_one_sym(kstate, kp->detail);
                 keysym = (unsigned)ks;
                 xkb_state_key_get_utf8(kstate, kp->detail, text, sizeof text);
@@ -45,6 +48,8 @@ int main(void)
             if (lane_greeter_key(&g, keysym, text)) {
                 char cmd[256];
                 if (lane_greeter_try_login(&g, greetd_fd, cmd, sizeof cmd) == 0) {
+                    close(greetd_fd);
+                    greetd_fd = -1;
                     running = 0;
                 }
                 lane_greeter_draw(&g);
@@ -63,6 +68,6 @@ int main(void)
     if (kmap) xkb_keymap_unref(kmap);
     if (kctx) xkb_context_unref(kctx);
     lane_greeter_close(&g);
-    close(greetd_fd);
+    if (greetd_fd >= 0) close(greetd_fd);
     return 0;
 }

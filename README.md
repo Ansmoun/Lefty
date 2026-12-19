@@ -45,8 +45,8 @@ Reemplaza al par `startx` + WM como punto de entrada de la sesión.
     startx  →  ~/.xinitrc  →  bin/lane-session  →  WM
 
 Lefty es solo la UI del login. No es un compositor ni un WM: dibuja
-una ventana `override_redirect` fullscreen sobre Xorg, autentica, y
-le dice a greetd qué ejecutar. Greetd hace el resto.
+una ventana fullscreen sobre Xorg, autentica, y le dice a greetd qué
+ejecutar. Greetd hace el resto.
 
 Lefty usa X11 (Xorg). La sesión del usuario también es X11 en el caso
 común (bspwm, i3, awesome), pero eso es decisión del comando que

@@ -1,4 +1,4 @@
-#include "lane/greetd.h"
+#include "lane/greeter.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -51,6 +51,27 @@ static void test_lineedit(void)
     CHECK(e.len == 255);
     lane_lineedit_reset(&e);
     CHECK(e.len == 0);
+}
+
+static int read_full(int fd, void *buf, size_t len)
+{
+    size_t got = 0;
+    while (got < len) {
+        ssize_t n = read(fd, (char *)buf + got, len - got);
+        if (n <= 0) return -1;
+        got += (size_t)n;
+    }
+    return 0;
+}
+
+static int read_message(int fd, char *buf, size_t cap)
+{
+    uint32_t hdr = 0;
+    if (read_full(fd, &hdr, sizeof hdr) != 0) return -1;
+    if (hdr == 0 || (size_t)hdr >= cap) return -1;
+    if (read_full(fd, buf, hdr) != 0) return -1;
+    buf[hdr] = '\0';
+    return 0;
 }
 
 static int test_roundtrip(void)
@@ -112,11 +133,59 @@ static int test_roundtrip(void)
     return 0;
 }
 
+static int test_start_session_without_reply(void)
+{
+    int fds[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) return 1;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return 1;
+    }
+
+    if (pid == 0) {
+        close(fds[0]);
+        char buf[LANE_GREETD_MAX];
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(1);
+        if (!strstr(buf, "create_session")) _exit(2);
+
+        const char *ok = "{\"type\":\"response\",\"success\":true,\"next\":\"session\"}";
+        if (lane_greetd_send_json(fds[1], ok) != 0) _exit(3);
+        if (read_message(fds[1], buf, sizeof buf) != 0) _exit(4);
+        if (!strstr(buf, "start_session") || !strstr(buf, "startx") ||
+            strstr(buf, "env")) _exit(5);
+        close(fds[1]);
+        _exit(0);
+    }
+
+    close(fds[1]);
+    lane_greeter g;
+    memset(&g, 0, sizeof g);
+    lane_lineedit_reset(&g.user);
+    lane_lineedit_reset(&g.pass);
+    const char *user = "ansmoun";
+    for (size_t i = 0; user[i]; i++) lane_lineedit_push(&g.user, user[i]);
+
+    char cmd[256] = {0};
+    int rc = lane_greeter_try_login(&g, fds[0], cmd, sizeof cmd);
+    close(fds[0]);
+
+    int st = 0;
+    waitpid(pid, &st, 0);
+    CHECK(rc == 0);
+    CHECK(strcmp(cmd, "startx") == 0);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    return 0;
+}
+
 int main(void)
 {
     test_parse();
     test_lineedit();
     if (test_roundtrip() != 0) n_fail += 100;
+    if (test_start_session_without_reply() != 0) n_fail += 100;
 
     if (n_fail) {
         fprintf(stderr, "test_greetd: %d FALLAS\n", n_fail);

@@ -15,6 +15,27 @@ int main(void)
         return 0;
     }
     CHECK(g.draw.w > 0 && g.draw.h > 0);
+    CHECK(g.xw.w == g.xw.screen->width_in_pixels);
+    CHECK(g.xw.h == g.xw.screen->height_in_pixels);
+
+    xcb_get_window_attributes_cookie_t attr_cookie =
+        xcb_get_window_attributes(g.xw.c, g.xw.win);
+    xcb_get_window_attributes_reply_t *attr =
+        xcb_get_window_attributes_reply(g.xw.c, attr_cookie, NULL);
+    CHECK(attr != NULL);
+    if (attr) {
+        CHECK((attr->your_event_mask & XCB_EVENT_MASK_KEY_PRESS) != 0);
+        free(attr);
+    }
+
+    xcb_get_input_focus_cookie_t focus_cookie = xcb_get_input_focus(g.xw.c);
+    xcb_get_input_focus_reply_t *focus =
+        xcb_get_input_focus_reply(g.xw.c, focus_cookie, NULL);
+    CHECK(focus != NULL);
+    if (focus) {
+        CHECK(focus->focus == g.xw.win);
+        free(focus);
+    }
 
     CHECK(strcmp(lane_lineedit_text(&g.user), "") == 0);
     CHECK(g.focus_pass == 0);
