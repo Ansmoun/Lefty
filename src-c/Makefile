@@ -9,7 +9,7 @@ CFLAGS ?= -std=c11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -Werror -fanalyzer \
 	-fstack-protector-strong -D_FORTIFY_SOURCE=2
 PC_CFLAGS := $(shell pkg-config --cflags pangocairo)
 PC_LIBS := $(shell pkg-config --libs pangocairo)
-SAN := -fsanitize=address,undefined
+SAN ?= -fsanitize=address,undefined
 INC := -Iinclude -I$(LANETK_C_DIR)/include
 LDLIBS := -lxcb $(PC_LIBS)
 

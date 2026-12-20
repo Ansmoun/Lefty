@@ -1,6 +1,7 @@
 #include "lane/greeter.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "lane/log.h"
 
@@ -37,7 +38,8 @@ int lane_greeter_open(lane_greeter *g, const char *disp)
     int w, h;
     if (lane_greeter_screen_size(disp, &w, &h) != 0) return -1;
     if (lane_xwin_open_geom(&g->xw, disp, 0, 0, w, h,
-                            LANE_XWIN_EVENT_INTERACTIVE) != 0) return -1;
+                            LANE_XWIN_EVENT_INTERACTIVE | XCB_EVENT_MASK_KEY_RELEASE) != 0)
+        return -1;
     if (lane_draw_init_xcb(&g->draw, &g->xw) != 0) {
         lane_draw_finish(&g->draw);
         lane_xwin_close(&g->xw);
@@ -63,10 +65,15 @@ static void lane_greeter_draw_field(lane_draw *d, double x, double y, double w, 
     lane_draw_rect_outline(d, x, y, w, h, focused ? lane_g_accent() : lane_color_rgba(0.3, 0.3, 0.3, 1.0), focused ? 2.0 : 1.0);
     char shown[512];
     if (secret) {
-        size_t i;
-        for (i = 0; i < (size_t)e->len && i * 10 + 20 < sizeof shown; i++)
-            shown[i] = '*';
-        shown[i] = '\0';
+        size_t byte = 0, shown_len = 0;
+        while (byte < (size_t)e->len && shown_len + 1 < sizeof shown) {
+            shown[shown_len++] = '*';
+            byte++;
+            while (byte < (size_t)e->len &&
+                   ((unsigned char)e->buf[byte] & 0xc0U) == 0x80U)
+                byte++;
+        }
+        shown[shown_len] = '\0';
     } else {
         snprintf(shown, sizeof shown, "%s", e->buf);
     }
@@ -155,8 +162,7 @@ int lane_greeter_key(lane_greeter *g, unsigned keysym, const char *text)
         g->focus_pass = 0;
         break;
     default:
-        if (text && *text && (unsigned char)text[0] >= 32)
-            lane_lineedit_push(e, text[0]);
+        if (text && *text) lane_lineedit_push_utf8(e, text);
         break;
     }
     return 0;
@@ -168,6 +174,13 @@ static int lane_greeter_receive(int fd, lane_greetd_response *resp)
     memset(resp, 0, sizeof *resp);
     if (lane_greetd_recv(fd, json, sizeof json, 5000) != 0) return -1;
     return lane_greetd_parse(json, resp);
+}
+
+static const char *lane_greeter_session_client(void)
+{
+    const char *client = getenv("LEFTY_SESSION_CLIENT");
+    if (client && *client) return client;
+    return "/opt/lane/bin/lane-session-c";
 }
 
 int lane_greeter_try_login(lane_greeter *g, int greetd_fd, char *session_cmd, size_t cap)
@@ -227,12 +240,15 @@ int lane_greeter_try_login(lane_greeter *g, int greetd_fd, char *session_cmd, si
             snprintf(g->status, sizeof g->status, "%s", resp.auth_message);
     }
 
-    if (lane_greetd_start_session(greetd_fd, "startx", NULL) != 0) {
+    const char *client = lane_greeter_session_client();
+    const char *argv[] = { "startx", client };
+    if (lane_greetd_start_session_argv(greetd_fd, argv, 2, NULL, 0) != 0) {
         snprintf(g->status, sizeof g->status, "error iniciando sesión");
         return -1;
     }
 
-    if (session_cmd && cap) snprintf(session_cmd, cap, "%s", "startx");
+    if (session_cmd && cap)
+        snprintf(session_cmd, cap, "startx %s", client);
     return 0;
 }
 

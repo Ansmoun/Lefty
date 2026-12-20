@@ -143,27 +143,66 @@ int lane_greetd_post_auth_response(int fd, const char *response)
     return lane_greetd_send_json(fd, json);
 }
 
+static int lane_json_append(char *json, size_t cap, size_t *used, const char *text)
+{
+    size_t n = strlen(text);
+    if (*used + n + 1 > cap) return -1;
+    memcpy(json + *used, text, n + 1);
+    *used += n;
+    return 0;
+}
+
+static int lane_json_append_string(char *json, size_t cap, size_t *used,
+                                   const char *value)
+{
+    char quoted[LANE_GREETD_MAX];
+    if (lane_json_quote(value, quoted, sizeof quoted) != 0) return -1;
+    return lane_json_append(json, cap, used, quoted);
+}
+
+int lane_greetd_start_session_argv(int fd, const char *const argv[], size_t argc,
+                                   const char *const envp[], size_t envc)
+{
+    if (!argv || argc == 0 || !argv[0] || !*argv[0]) return -1;
+    if (envc && !envp) return -1;
+
+    char json[LANE_GREETD_MAX];
+    size_t used = 0;
+    json[0] = '\0';
+    if (lane_json_append(json, sizeof json, &used,
+                         "{\"type\":\"start_session\",\"cmd\":[") != 0)
+        return -1;
+    for (size_t i = 0; i < argc; i++) {
+        if (!argv[i] || !*argv[i]) return -1;
+        if (i && lane_json_append(json, sizeof json, &used, ",") != 0) return -1;
+        if (lane_json_append_string(json, sizeof json, &used, argv[i]) != 0)
+            return -1;
+    }
+    if (lane_json_append(json, sizeof json, &used, "]") != 0) return -1;
+
+    if (envc) {
+        if (lane_json_append(json, sizeof json, &used, ",\"env\":[") != 0)
+            return -1;
+        for (size_t i = 0; i < envc; i++) {
+            if (!envp[i]) return -1;
+            if (i && lane_json_append(json, sizeof json, &used, ",") != 0)
+                return -1;
+            if (lane_json_append_string(json, sizeof json, &used, envp[i]) != 0)
+                return -1;
+        }
+        if (lane_json_append(json, sizeof json, &used, "]") != 0) return -1;
+    }
+    if (lane_json_append(json, sizeof json, &used, "}") != 0) return -1;
+    return lane_greetd_send_json(fd, json);
+}
+
 int lane_greetd_start_session(int fd, const char *cmd, const char *env)
 {
-    if (!cmd || !*cmd) return -1;
-    char json[LANE_GREETD_MAX];
-    int n;
-    if (env && *env) {
-        char quoted_cmd[LANE_GREETD_MAX];
-        char quoted_env[LANE_GREETD_MAX];
-        if (lane_json_quote(cmd, quoted_cmd, sizeof quoted_cmd) != 0 ||
-            lane_json_quote(env, quoted_env, sizeof quoted_env) != 0) return -1;
-        n = snprintf(json, sizeof json,
-                     "{\"type\":\"start_session\",\"cmd\":[%s],\"env\":[%s]}",
-                     quoted_cmd, quoted_env);
-    } else {
-        char quoted_cmd[LANE_GREETD_MAX];
-        if (lane_json_quote(cmd, quoted_cmd, sizeof quoted_cmd) != 0) return -1;
-        n = snprintf(json, sizeof json,
-                     "{\"type\":\"start_session\",\"cmd\":[%s]}", quoted_cmd);
-    }
-    if (n < 0 || (size_t)n >= sizeof json) return -1;
-    return lane_greetd_send_json(fd, json);
+    const char *argv[] = { cmd };
+    const char *envp[] = { env };
+    return lane_greetd_start_session_argv(fd, argv, 1,
+                                          env && *env ? envp : NULL,
+                                          env && *env ? 1U : 0U);
 }
 
 int lane_greetd_cancel_session(int fd)
@@ -304,10 +343,31 @@ int lane_lineedit_push(lane_lineedit *e, char c)
     return 0;
 }
 
+int lane_lineedit_push_utf8(lane_lineedit *e, const char *text)
+{
+    if (!e || !text || !*text) return -1;
+    if (e->len < 0 || (size_t)e->len >= sizeof e->buf) return -1;
+    size_t n = strlen(text);
+    if (n > (size_t)sizeof e->buf - (size_t)e->len - 1) return -1;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (c < 32 || c == 127) return -1;
+    }
+    memcpy(e->buf + e->len, text, n);
+    e->len += (int)n;
+    e->buf[e->len] = '\0';
+    return 0;
+}
+
 int lane_lineedit_backspace(lane_lineedit *e)
 {
     if (!e->len) return -1;
-    e->buf[--e->len] = '\0';
+    size_t start = (size_t)e->len - 1;
+    while (start > 0 &&
+           ((unsigned char)e->buf[start] & 0xc0U) == 0x80U)
+        start--;
+    e->buf[start] = '\0';
+    e->len = (int)start;
     return 0;
 }
 

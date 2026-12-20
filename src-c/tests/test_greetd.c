@@ -51,6 +51,10 @@ static void test_lineedit(void)
     CHECK(lane_lineedit_backspace(&e) == 0);
     CHECK(lane_lineedit_backspace(&e) == -1);
     CHECK(lane_lineedit_push(&e, '\n') == -1);
+    CHECK(lane_lineedit_push_utf8(&e, "á") == 0);
+    CHECK(strcmp(lane_lineedit_text(&e), "á") == 0);
+    CHECK(lane_lineedit_backspace(&e) == 0);
+    CHECK(strcmp(lane_lineedit_text(&e), "") == 0);
     for (int i = 0; i < 300; i++) lane_lineedit_push(&e, 'x');
     CHECK(e.len == 255);
     lane_lineedit_reset(&e);
@@ -154,6 +158,7 @@ static int test_roundtrip(void)
 
 static int test_login_flow(void)
 {
+    setenv("LEFTY_SESSION_CLIENT", "/opt/lane/bin/lane-session-c", 1);
     int fds[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) return 1;
 
@@ -178,8 +183,9 @@ static int test_login_flow(void)
             !strstr(buf, "p\\\"ass\\\\word")) _exit(8);
         if (write_message(fds[1], "{\"type\":\"success\"}") != 0) _exit(9);
         if (read_message(fds[1], buf, sizeof buf) != 0) _exit(10);
-        if (!strstr(buf, "start_session") || !strstr(buf, "\"cmd\":[\"startx\"]") ||
-            strstr(buf, "env") || strstr(buf, "lane-session")) _exit(11);
+        if (!strstr(buf, "start_session") ||
+            !strstr(buf, "\"cmd\":[\"startx\",\"/opt/lane/bin/lane-session-c\"]") ||
+            strstr(buf, "env")) _exit(11);
         usleep(300000);
         close(fds[1]);
         _exit(0);
@@ -202,7 +208,7 @@ static int test_login_flow(void)
     int st = 0;
     waitpid(pid, &st, 0);
     CHECK(rc == 0);
-    CHECK(strcmp(cmd, "startx") == 0);
+    CHECK(strcmp(cmd, "startx /opt/lane/bin/lane-session-c") == 0);
     CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
     return 0;
 }

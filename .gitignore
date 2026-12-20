@@ -9,3 +9,6 @@
 # Archivos del sistema de backups locales
 .stable-tag
 *.bak-*
+
+# Salidas de compilación local
+src-c/build/
