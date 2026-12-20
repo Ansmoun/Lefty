@@ -3,7 +3,7 @@ CC ?= cc
 LANETK_C_DIR ?= ../LaneTK/src-c
 
 SRC := lib/greetd.c lib/greeter.c
-TK_SRC := $(LANETK_C_DIR)/lib/xwin.c $(LANETK_C_DIR)/lib/draw.c $(LANETK_C_DIR)/lib/widget.c $(LANETK_C_DIR)/lib/golden.c $(LANETK_C_DIR)/lib/log.c $(LANETK_C_DIR)/lib/loop.c $(LANETK_C_DIR)/lib/arena.c $(LANETK_C_DIR)/lib/strbuf.c $(LANETK_C_DIR)/lib/pathbuf.c $(LANETK_C_DIR)/lib/fdutil.c $(LANETK_C_DIR)/lib/ipc.c
+TK_SRC := $(LANETK_C_DIR)/lib/xwin.c $(LANETK_C_DIR)/lib/draw.c $(LANETK_C_DIR)/lib/widget.c $(LANETK_C_DIR)/lib/entry.c $(LANETK_C_DIR)/lib/xsessions.c $(LANETK_C_DIR)/lib/golden.c $(LANETK_C_DIR)/lib/log.c $(LANETK_C_DIR)/lib/loop.c $(LANETK_C_DIR)/lib/arena.c $(LANETK_C_DIR)/lib/strbuf.c $(LANETK_C_DIR)/lib/pathbuf.c $(LANETK_C_DIR)/lib/fdutil.c $(LANETK_C_DIR)/lib/ipc.c
 
 CFLAGS ?= -std=c11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -Werror -fanalyzer \
 	-fstack-protector-strong -D_FORTIFY_SOURCE=2

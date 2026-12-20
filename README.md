@@ -19,9 +19,9 @@ scripts ni una instalación de LaneTK en `/opt`.
       │ al terminar el greeter, cambia de usuario y ejecuta:
       ▼
     startx /opt/lane/bin/lane-session-c
-      │
+      │ lee /tmp/lane-wm-choice y exporta LANE_WM
       ▼
-    Lane C: autostart + laned + WM
+    Lane C: autostart + laned + WM elegido
 
 El cliente explícito de `startx` evita depender de `~/.xinitrc`. La
 sesión C es la responsable de generar la configuración y arrancar los
@@ -94,6 +94,12 @@ Variables útiles:
 
 - `LEFTY_SESSION_CLIENT`: cliente pasado a `startx`; predeterminado
   `/opt/lane/bin/lane-session-c`.
+- `LEFTY_LAYOUT`: `centered`, `win10`, `win8` o `gnome`; también se
+  puede escribir en `/etc/greetd/lefty.conf`.
+- `LEFTY_USER`, `LEFTY_MONITOR`, `LEFTY_SIZE`: usuario, salida RandR y
+  tamaño para pruebas standalone.
+- `LANETK_ICONS_DIR`: iconos PNG; el instalador usa
+  `/opt/lefty/share/icons-png`.
 - `LEFTY_GREETER_USER`: usuario de greetd al instalar.
 - `LEFTY_BUILD_SANITIZERS=1`: compila el binario de instalación con
   ASan/UBSan; por defecto la instalación no los requiere.
@@ -109,11 +115,18 @@ autenticación se envía:
 
 No se espera una respuesta a `start_session`: greetd continúa cuando el
 greeter termina. El binario cierra el socket y sale; el wrapper detiene
-Xorg para completar la transición.
+Xorg para completar la transición. Antes de iniciar la sesión guarda el
+ID elegido en `/tmp/lane-wm-choice`; Lane C lo persiste y lo aplica como
+`LANE_WM` a `laned`.
 
-La interfaz C ofrece usuario, clave, Tab, Enter, Escape, Backspace y
-entrada UTF-8. Después de un error de autenticación cierra la sesión de
-greetd y reconecta en el siguiente intento.
+La interfaz reproduce los layouts LuaJIT `centered`, `win10`, `win8` y
+`gnome`: avatar, nombre, contraseña enmascarada con ojo, flecha de envío,
+píldoras de sesión, reloj/fecha y controles de energía. Admite ratón,
+foco por clic, cursor, selección, Ctrl+A, Enter, Escape, Backspace y
+entrada UTF-8. En modo greeter la ventana usa la geometría de la salida
+RandR superior (o `LEFTY_MONITOR`) y `override_redirect`, sin abarcar la
+pantalla virtual. Después de un error de autenticación cierra la sesión
+de greetd y reconecta en el siguiente intento.
 
 ## Verificación
 
@@ -124,6 +137,6 @@ Las pruebas cubren el protocolo con un greetd falso y la interfaz bajo
 Xvfb. La validación final de VT, PAM y monitores debe hacerse en el
 equipo real; una prueba en Xvfb no sustituye esa comprobación.
 
-El port C es deliberadamente mínimo: no incluye los layouts, el selector
-gráfico de usuarios/sesiones ni los controles de energía de la interfaz
-anterior.
+Las capturas de los cuatro layouts y las interacciones se prueban bajo
+Xvfb; la validación final de VT, PAM y los monitores físicos sigue siendo
+necesaria en el equipo real.

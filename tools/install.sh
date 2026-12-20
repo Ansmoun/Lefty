@@ -369,6 +369,14 @@ EOF
 fi
 install -d -m 755 "$DST/bin"
 install -m 755 "$SRC/src-c/build/lefty" "$DST/bin/lefty.new"
+LANETK_ROOT=$(CDPATH= cd -- "$LANETK_C_DIR/.." && pwd)
+if [ -d "$LANETK_ROOT/icons-png" ]; then
+    install -d -m 755 "$DST/share/icons-png"
+    cp -R "$LANETK_ROOT/icons-png/." "$DST/share/icons-png/"
+    echo "    OK      iconos en $DST/share/icons-png"
+else
+    echo "    AVISO   no hay iconos PNG en $LANETK_ROOT/icons-png"
+fi
 
 # Retira del prefijo instalado los archivos del runtime anterior.
 rm -rf "$DST/src" "$DST/src-c" "$DST/tests" "$DST/tools" "$DST/docs"
@@ -376,7 +384,10 @@ rm -f "$DST/run" "$DST/config.conf" "$DST/README.md"
 mv -f "$DST/bin/lefty.new" "$DST/bin/lefty"
 install -m 755 "$SRC/tools/start-greeter.sh" "$WRAPPER"
 
-install -d -m 755 "$(dirname "$LOG_FILE")"
+install -d -m 755 "$DESTDIR/var/lib/lefty" "$(dirname "$LOG_FILE")"
+if [ -z "$DESTDIR" ] && id "$GREETER_USER" >/dev/null 2>&1; then
+    chown "$GREETER_USER":"$(id -gn "$GREETER_USER")" "$DESTDIR/var/lib/lefty"
+fi
 touch "$LOG_FILE"
 if [ -z "$DESTDIR" ]; then
     chown "$GREETER_USER":"$(id -gn "$GREETER_USER")" "$LOG_FILE"

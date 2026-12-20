@@ -45,6 +45,11 @@ if [ ! -x "$LEFTY_BIN" ]; then
     exit 1
 fi
 
+if [ -d "$LEFTY_DIR/share/icons-png" ]; then
+    LANETK_ICONS_DIR=${LANETK_ICONS_DIR:-$LEFTY_DIR/share/icons-png}
+    export LANETK_ICONS_DIR
+fi
+
 LEFTY_SESSION_CLIENT=${LEFTY_SESSION_CLIENT:-/opt/lane/bin/lane-session-c}
 export LEFTY_SESSION_CLIENT
 case "$LEFTY_SESSION_CLIENT" in
